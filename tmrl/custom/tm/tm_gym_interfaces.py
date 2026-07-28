@@ -72,7 +72,7 @@ class TM2020Interface(RealTimeGymInterface):
             import vgamepad as vg
             self.j = vg.VX360Gamepad()
             logging.debug(" virtual joystick in use")
-        self.window_interface = WindowInterface("Trackmania")
+        self.window_interface = WindowInterface(cfg.WINDOW_TITLE)
         self.window_interface.move_and_resize()
         self.last_time = time.time()
         self.img_hist = deque(maxlen=self.img_hist_len)

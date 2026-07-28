@@ -1,0 +1,12 @@
+[meta]
+name     = "TMRL grab data (Canyon/MP4)"
+author   = "tmrl team"
+category = "TMRL"
+version  = "0.1.0"
+
+[script]
+# VehicleState ships with OpenPlanet itself (essential = true) — no separate
+# install needed. Declaring it here auto-includes its exports into this plugin:
+# VehicleState::ViewingPlayerState(), VehicleState::GetRPM(), and the shared
+# CSceneVehicleVisState wrapper class (MP4-supported, #if MP4 branch).
+dependencies = [ "VehicleState" ]

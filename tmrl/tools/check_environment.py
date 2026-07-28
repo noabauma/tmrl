@@ -12,7 +12,7 @@ import logging
 
 
 def check_env_tm20lidar():
-    window_interface = WindowInterface("Trackmania")
+    window_interface = WindowInterface(cfg.WINDOW_TITLE)
     if cfg.SYSTEM != "Windows":
         window_interface.move_and_resize()  # needed on Linux
     lidar = Lidar(window_interface.screenshot())

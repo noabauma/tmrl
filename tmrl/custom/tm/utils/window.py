@@ -238,7 +238,7 @@ elif platform.system() == "Linux":
 def profile_screenshot():
     from pyinstrument import Profiler
     pro = Profiler()
-    window_interface = WindowInterface("Trackmania")
+    window_interface = WindowInterface(cfg.WINDOW_TITLE)
     pro.start()
     for _ in range(5000):
         snap = window_interface.screenshot()
