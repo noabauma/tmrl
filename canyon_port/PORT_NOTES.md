@@ -81,16 +81,24 @@ Steps marked **[you]** need the Windows GUI; the rest can run from WSL/PowerShel
 
 ## Open items / verification list
 
-- [ ] Python 3.14 wheel availability for torch/opencv on Windows (install log tells).
-- [ ] Exact Maniaplanet window title string (exact-match capture).
-- [ ] Plugin compiles on MP4 (f3 log); fallbacks noted in `Main.as`.
-- [ ] Finish flag fires at line crossing (test_telemetry).
+- [x] Python 3.14 wheels: all fine (torch 2.13.0 cp314, opencv 5.0.0.93). 2026-07-28.
+- [x] Window title: exactly `ManiaPlanet` (verified via Get-Process) — matches config.
+- [x] Plugin compiles + loads on MP4 (v0.1.1). NOTE: needed a fix vs the TM2020
+      original — OpenPlanet 1.29 deprecated `CanRead()`/`CanWrite()`; the listening
+      socket now uses poll-`Accept()`-until-non-null (Data Sender pattern) + `IsReady()`.
+- [x] Live telemetry validated with a real lap: speed (m/s, ~121 max), RPM ≤10000,
+      gears 1-6, inputs mirror, `Distance` monotone 0→1981 m, finish flag fires at
+      the line and holds 1 on the result screen.
+      Quirk: at the finish moment `ViewingPlayerState()` briefly nulls → position
+      reads (0,0,0) while finish=1. Harmless: `record.py:75` appends positions only
+      in the not-finished branch, and the env terminates on the flag anyway.
 - [ ] `vis.CurGear` reverse-gear encoding (uint on MP4 vs int on TM2020) — cosmetic,
       observation only.
-- [ ] Give-up binding + `SLEEP_TIME_AT_RESET` timing on Canyon.
+- [ ] Virtual-gamepad control of Maniaplanet (gas/steer via vgamepad) + give-up
+      binding (pad B) + `SLEEP_TIME_AT_RESET` timing on Canyon.
 - [ ] Finish-screen dismissal flow on Canyon.
 - [ ] Obs normalization constants (speed/1000, gear/10, rpm/10000 in
-      `tm_preprocessors.py`) — fine to start, retune only if Canyon ranges differ wildly.
+      `tm_preprocessors.py`) — Canyon ranges match TM2020 well; keep as-is.
 
 ## Code changes made to tmrl (all backward-compatible)
 

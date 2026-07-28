@@ -2,7 +2,7 @@
 name     = "TMRL grab data (Canyon/MP4)"
 author   = "tmrl team"
 category = "TMRL"
-version  = "0.1.0"
+version  = "0.1.1"
 
 [script]
 # VehicleState ships with OpenPlanet itself (essential = true) — no separate

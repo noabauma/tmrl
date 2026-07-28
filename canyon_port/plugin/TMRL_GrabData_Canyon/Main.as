@@ -43,12 +43,17 @@ void Main()
 			return;
 		}
 		print(Time::Now + " Waiting for incoming connection...");
-		while (!sock_serv.CanRead()) {
+		// Modern OpenPlanet Net API (1.29+): CanRead()/CanWrite() are deprecated and
+		// CanRead() no longer signals pending connections on a listening socket.
+		// Accept() returns null until a client is pending — poll it once per frame
+		// (same pattern as the Data Sender plugin, proven on Maniaplanet 4).
+		Net::Socket@ sock = null;
+		while (sock is null) {
+			@sock = sock_serv.Accept();
 			yield();
 		}
-		auto sock = sock_serv.Accept();
 		print(Time::Now + " Accepted incoming connection.");
-		while (!sock.CanWrite()) {
+		while (!sock.IsReady()) {
 			yield();
 		}
 		print(Time::Now + " Connected!");
