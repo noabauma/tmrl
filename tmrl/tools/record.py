@@ -24,6 +24,8 @@ def record_reward_dist(path_reward=PATH_REWARD, use_keyboard=False):
     path = path_reward
 
     is_recording = False
+    race_started = False
+    terminated_count = 0
     while True:
         if not is_recording:
             if not use_keyboard:
@@ -38,12 +40,34 @@ def record_reward_dist(path_reward=PATH_REWARD, use_keyboard=False):
             data = client.retrieve_data(sleep_if_empty=0.01)  # we need many points to build a smooth curve
             terminated = bool(data[8])
 
+            # The finish flag can be stale when recording starts (e.g. Maniaplanet
+            # reports RaceState=Finished on result screens, pause menus, and after a
+            # finished run until the next run begins). Ignore frames until the flag
+            # clears once, which marks the actual start of the run to record.
+            if not race_started:
+                if terminated:
+                    continue
+                race_started = True
+                logging.info(f"race is live - capturing positions")
+
             if not use_keyboard:
                 early_stop = False
             else:
                 early_stop = keyboard.is_pressed('q')
 
+            # A real finish holds the flag up on the result screen, while a give-up
+            # (respawn) only pulses it for a few frames. Only finalize once the flag
+            # has been held long enough; a short pulse means the run was restarted,
+            # so the capture starts over from the new run instead.
+            if terminated and not early_stop:
+                terminated_count += 1
+                if terminated_count < 20:
+                    continue
+
             if early_stop or terminated:
+                if len(positions) == 0:
+                    logging.error(f"nothing was captured before the finish flag fired - aborting")
+                    return
                 logging.info(f"Computing reward function checkpoints from captured positions...")
                 logging.info(f"Initial number of captured positions: {len(positions)}")
                 positions = np.array(positions)
@@ -72,6 +96,10 @@ def record_reward_dist(path_reward=PATH_REWARD, use_keyboard=False):
                 logging.info(f"All done")
                 return
             else:
+                if terminated_count > 0:
+                    logging.info(f"run restarted (give-up detected) - discarding {len(positions)} captured positions")
+                    positions = []
+                    terminated_count = 0
                 positions.append([data[2], data[3], data[4]])
         else:
             time.sleep(0.05)  # waiting for user to press E

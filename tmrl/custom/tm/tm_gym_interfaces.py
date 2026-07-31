@@ -139,6 +139,33 @@ class TM2020Interface(RealTimeGymInterface):
         self.reset_race()
         time_sleep = max(0, cfg.SLEEP_TIME_AT_RESET - 0.1) if self.gamepad else cfg.SLEEP_TIME_AT_RESET
         time.sleep(time_sleep)  # must be long enough for image to be refreshed
+        self.ensure_run_is_live()
+
+    def ensure_run_is_live(self):
+        """
+        Waits until telemetry reports a live (not finished) run before the episode starts.
+
+        On Maniaplanet, the finish flag (RaceState == Finished) stays up on the
+        end-of-race result screen until a new run actually starts, and the blind
+        TM2020-style pop-up dismissal does not reliably restart the race there.
+        Without this gate, an episode can start with the finish flag still set and
+        terminate instantly. Presses the dismiss/respawn inputs until the flag
+        clears, then waits out the respawn countdown.
+        """
+        pressed = False
+        t0 = time.time()
+        while time.time() - t0 < 15.0:
+            data = self.client.retrieve_data(sleep_if_empty=0.05)
+            if not bool(data[8]):
+                if pressed:
+                    time.sleep(cfg.SLEEP_TIME_AT_RESET)  # respawn countdown after a forced restart
+                return
+            if self.gamepad:
+                self.close_finish_pop_up_tm20()
+            self.reset_race()
+            pressed = True
+            time.sleep(1.0)
+        logging.warning("run still reports 'finished' after reset; starting episode anyway")
 
     def reset(self, seed=None, options=None):
         """

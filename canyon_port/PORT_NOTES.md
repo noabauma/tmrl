@@ -94,9 +94,21 @@ Steps marked **[you]** need the Windows GUI; the rest can run from WSL/PowerShel
       in the not-finished branch, and the env terminates on the flag anyway.
 - [ ] `vis.CurGear` reverse-gear encoding (uint on MP4 vs int on TM2020) — cosmetic,
       observation only.
-- [ ] Virtual-gamepad control of Maniaplanet (gas/steer via vgamepad) + give-up
-      binding (pad B) + `SLEEP_TIME_AT_RESET` timing on Canyon.
-- [ ] Finish-screen dismissal flow on Canyon.
+- [x] Virtual-gamepad control confirmed end-to-end (throttle/steer registered in
+      telemetry; pad B = give-up -> instant respawn, Distance resets to 0).
+      Probe result: a clean give-up does NOT pulse the finish flag at all.
+- [x] Finish-screen dismissal: root cause of early-episode churn. Maniaplanet holds
+      RaceState=Finished on the result screen until a new run starts and TM2020's
+      blind A-press doesn't reliably restart it. Fixed with a telemetry-verified
+      gate: `TM2020Interface.ensure_run_is_live()` (tm_gym_interfaces.py, called
+      from reset_common) presses dismiss/respawn until data[8] clears (15s timeout).
+      Same class of fix in `record.py`: wait-for-live arming + 20-frame finish
+      debounce + give-up discard.
+- [x] Full training smoke run passed on CPU (2026-07-31): worker episodes 6-9s
+      (legit failure-counter terminations), nonzero return_train (19.75), trainer
+      rounds completing (critic loss 71->44), weight updates reaching the worker.
+      CPU round_time ~133-225s for 200 gradient steps -> switched trainer to CUDA
+      (torch cu128 build, RTX 3060).
 - [ ] Obs normalization constants (speed/1000, gear/10, rpm/10000 in
       `tm_preprocessors.py`) — Canyon ranges match TM2020 well; keep as-is.
 
