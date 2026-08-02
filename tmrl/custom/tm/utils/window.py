@@ -35,9 +35,35 @@ if platform.system() == "Windows":
             self.x_origin_offset = - self.w_diff // 2
             self.y_origin_offset = 0
 
+            self.hwnd = hwnd
+            self._gdi = None  # cached (w, h, hdc, dc, memdc, bitmap, oldbmp)
+
+        def _get_hwnd(self):
+            if self.hwnd and win32gui.IsWindow(self.hwnd):
+                return self.hwnd
+            self.hwnd = win32gui.FindWindow(None, self.window_name)
+            assert self.hwnd != 0, f"Could not find a window named {self.window_name}."
+            self._release_gdi()
+            return self.hwnd
+
+        def _release_gdi(self):
+            if self._gdi is None:
+                return
+            _, _, hdc, _, memdc, bitmap, oldbmp = self._gdi
+            self._gdi = None
+            try:
+                memdc.SelectObject(oldbmp)
+                win32gui.DeleteObject(bitmap.GetHandle())
+                memdc.DeleteDC()
+                win32gui.ReleaseDC(self.hwnd, hdc)
+            except Exception:
+                pass  # window already gone
+
         def screenshot(self):
-            hwnd = win32gui.FindWindow(None, self.window_name)
-            assert hwnd != 0, f"Could not find a window named {self.window_name}."
+            # The GDI objects (window DC, memory DC, bitmap) are created once and reused:
+            # recreating them per frame costs ~2 ms, which caps the achievable control rate.
+            # They are rebuilt only if the window changes size or handle.
+            hwnd = self._get_hwnd()
 
             while True:  # avoids crashes when the window is reduced
                 x, y, x1, y1 = win32gui.GetWindowRect(hwnd)
@@ -45,21 +71,26 @@ if platform.system() == "Windows":
                 h = y1 - y - self.h_diff
                 if w > 0 and h > 0:
                     break
-            hdc = win32gui.GetWindowDC(hwnd)
-            dc = win32ui.CreateDCFromHandle(hdc)
-            memdc = dc.CreateCompatibleDC()
-            bitmap = win32ui.CreateBitmap()
-            bitmap.CreateCompatibleBitmap(dc, w, h)
-            oldbmp = memdc.SelectObject(bitmap)
+
+            if self._gdi is None or self._gdi[0] != w or self._gdi[1] != h:
+                self._release_gdi()
+                hdc = win32gui.GetWindowDC(hwnd)
+                dc = win32ui.CreateDCFromHandle(hdc)
+                memdc = dc.CreateCompatibleDC()
+                bitmap = win32ui.CreateBitmap()
+                bitmap.CreateCompatibleBitmap(dc, w, h)
+                oldbmp = memdc.SelectObject(bitmap)
+                self._gdi = (w, h, hdc, dc, memdc, bitmap, oldbmp)
+
+            _, _, _, dc, memdc, bitmap, _ = self._gdi
             memdc.BitBlt((0, 0), (w, h), dc, self.borders, win32con.SRCCOPY)
             bits = bitmap.GetBitmapBits(True)
             img = (np.frombuffer(bits, dtype='uint8'))
             img.shape = (h, w, 4)
-            memdc.SelectObject(oldbmp)  # avoids memory leak
-            win32gui.DeleteObject(bitmap.GetHandle())
-            memdc.DeleteDC()
-            win32gui.ReleaseDC(hwnd, hdc)
             return img
+
+        def __del__(self):
+            self._release_gdi()
 
         def move_and_resize(self, x=1, y=0, w=cfg.WINDOW_WIDTH, h=cfg.WINDOW_HEIGHT):
             x += self.x_origin_offset

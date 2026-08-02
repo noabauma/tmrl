@@ -16,7 +16,7 @@ from tmrl.config.config_constants import LIDAR_BLACK_THRESHOLD
 
 
 class TM2020OpenPlanetClient:
-    def __init__(self, host='127.0.0.1', port=9000, struct_str='<' + 'f' * 11):
+    def __init__(self, host='127.0.0.1', port=9000, struct_str='<' + 'f' * 12):
         self._struct_str = struct_str
         self.nb_floats = self._struct_str.count('f')
         self.nb_uint64 = self._struct_str.count('Q')

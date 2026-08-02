@@ -1,0 +1,8 @@
+[meta]
+name     = "TMRL speed probe"
+author   = "tmrl canyon port"
+category = "TMRL"
+version  = "0.4.0"
+
+[script]
+# No dependencies: uses only core Openplanet APIs (Reflection::, Dev::, UI::, IO::).

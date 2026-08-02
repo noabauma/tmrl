@@ -36,9 +36,17 @@ Listed for reinstalls / new machines:
 - Load the training track (the one `reward.pkl` was recorded on).
 - `f3` to **hide the OpenPlanet overlay** — otherwise its menu bar is baked into
   the frames the agent sees.
-- Keep the game window **focused** whenever the worker or a test script needs to
-  send input (virtual pad input only reaches the focused game). Screen capture
-  and telemetry work regardless of focus.
+- **Keep the game window focused while training.** Not for input — the telemetry plugin sets
+  `CInputPort::IgnoreFocusForGamePads`, so the virtual pad drives the car even in the
+  background (verified: gas 1.00 registered, 10 → 50.6 m/s, 110 m moved while unfocused).
+  The reason is **frame rate**: Maniaplanet throttles rendering to ~43 FPS when it is not the
+  foreground window, versus ~1900 FPS when it is. Since the telemetry plugin emits one frame
+  per rendered frame, 43 FPS caps the sample rate at ~43 Hz — which limits you to about 2x
+  even though the engine happily runs 20x. No setting to disable that throttle was found.
+  - At **1x** you can freely use the PC while training.
+  - At **accelerated speeds the game must stay focused**, so the machine is dedicated.
+  - Keyboard control mode always needs focus (`SendInput` targets the foreground window) —
+    stay on `VIRTUAL_GAMEPAD: true`.
 - **Never press Esc while recording/training** — pause menus report
   `RaceState=Finished`, which reads as "race over" to the pipeline.
 
@@ -72,6 +80,52 @@ Get-CimInstance Win32_Process -Filter "Name='python.exe'" |
 **Resuming**: same three commands; the trainer resumes from its checkpoint as
 long as `RUN_NAME` is unchanged. New experiment = new `RUN_NAME` in
 `TmrlData\config\config.json`.
+
+## 3b. Accelerated training (game speed > 1x)
+
+The simulation speed is controllable (see [SPEEDUP.md](SPEEDUP.md)). Two things must always
+be changed **together** — the engine multiplier and tmrl's wall-clock timings:
+
+```powershell
+python canyon_port\apply_speed_config.py 4     # rescales time_step_duration, start_obs_capture, SLEEP_TIME_AT_RESET
+python canyon_port\set_game_speed.py 4         # tells the plugin to run the engine at 4x
+```
+
+Then start server/trainer/worker as usual. To go back: run both with `1`.
+
+Why both: the multiplier makes game time pass N times faster; if the RL loop kept its 20 Hz
+wall-clock schedule, the agent would act N times less often *per game-second*. Dividing the
+step duration by N keeps the agent at 20 Hz in game time and yields N times more samples per
+wall-second.
+
+**What to watch when raising N**
+- `Time-step timed out` warnings in the worker → the loop is missing its (shorter) deadline.
+- In-game FPS must stay above the sample rate (20xN), else frames repeat. Lowest graphics
+  settings, uncapped FPS, no vsync.
+- The trainer must consume N times more samples; check its round stats keep up.
+- Sanity-check the car still drives plausibly — if the engine cannot execute 100xN physics
+  ticks/s it silently runs slower than requested (the speed probe plugin reports the achieved
+  rate: `game=` vs real time).
+
+Start at 2-4x, confirm clean, then push higher.
+
+**Finding your maximum multiplier (do this once).** Three limits interact — the engine's
+physics throughput, the game's render FPS (telemetry arrives once per rendered frame, so FPS
+caps the sample rate), and the RL loop's own cost. Measure all three:
+
+```powershell
+# car on the track; telemetry + speed probe plugins loaded; no worker running
+python canyon_port\speed_ladder.py                  # walks 1,2,4,6,8 and prints a verdict per rung
+# then, at the multiplier it recommends:
+python canyon_port\apply_speed_config.py N
+python canyon_port\set_game_speed.py N
+python canyon_port\measure_sample_rate.py           # real samples/s through the full env
+```
+
+`speed_ladder.py` reports, per rung: achieved vs requested speed, render FPS, the FPS needed
+(20xN), and a verdict. `measure_sample_rate.py` then builds the actual environment and reports
+achieved samples/s, step-duration percentiles, and the fraction of missed deadlines.
+Rule of thumb: keep timeouts under ~2% of steps.
 
 ## 4. Switching to a new track
 

@@ -77,6 +77,10 @@ WINDOW_HEIGHT = ENV_CONFIG["WINDOW_HEIGHT"]
 # Title of the game window to capture/control. TM2020 = "Trackmania";
 # Maniaplanet / TM2 Canyon = "ManiaPlanet" (verify the exact string against your running game).
 WINDOW_TITLE = ENV_CONFIG["WINDOW_TITLE"] if "WINDOW_TITLE" in ENV_CONFIG else "Trackmania"
+# Engine time-scale the game is being run at (see canyon_port/SPEEDUP.md). Waits that exist to
+# let a GAME event finish (respawn countdown, finish-screen animation) are wall-clock sleeps,
+# so they must be divided by this or they dominate the step budget at high multipliers.
+GAME_SPEED = float(ENV_CONFIG["GAME_SPEED"]) if "GAME_SPEED" in ENV_CONFIG else 1.0
 GRAYSCALE = ENV_CONFIG["IMG_GRAYSCALE"] if "IMG_GRAYSCALE" in ENV_CONFIG else False
 IMG_WIDTH = ENV_CONFIG["IMG_WIDTH"] if "IMG_WIDTH" in ENV_CONFIG else 64
 IMG_HEIGHT = ENV_CONFIG["IMG_HEIGHT"] if "IMG_HEIGHT" in ENV_CONFIG else 64
