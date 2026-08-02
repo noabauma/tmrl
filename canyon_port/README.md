@@ -1,3 +1,10 @@
+# tmrl → Trackmania 2 Canyon (Maniaplanet) port
+
+> **Sharing this with someone?** Point them at **[GUIDE.md](GUIDE.md)** — a self-contained
+> setup guide that also explains why this port exists and how it differs from upstream tmrl.
+> This file is the personal operating runbook; [RESUME.md](RESUME.md) is for picking a
+> training run back up.
+
 # tmrl on Trackmania 2 Canyon — how to run everything yourself
 
 Self-contained runbook for training the RL driver on TM2 Canyon (Maniaplanet).
