@@ -40,7 +40,7 @@ import vgamepad as vg
 
 SPEED_FILE = Path.home() / "TmrlData" / "speed_control.txt"
 OP_LOG = Path.home() / "Openplanet4" / "Openplanet.log"
-FRAME = 44
+FRAME = 48   # 12 float32 (plugin v0.5.0+ appends SideSpeed)
 RATE_RE = re.compile(r"achieved game=([\d.]+)")
 
 
@@ -83,7 +83,7 @@ class Telemetry:
             last = self.buf[(n - 1) * FRAME: n * FRAME]
             self.buf = self.buf[n * FRAME:]
             self.frames += n
-            return struct.unpack("<" + "f" * 11, last)
+            return struct.unpack("<" + "f" * 12, last)
         return None
 
     def close(self):

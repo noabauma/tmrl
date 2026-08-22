@@ -3,11 +3,11 @@ Standalone telemetry tester for the tmrl Trackmania 2 Canyon (Maniaplanet 4) por
 
 This talks to the OpenPlanet plugin exactly the way tmrl's TM2020OpenPlanetClient does
 (tmrl/custom/tm/utils/tools.py): it connects as a TCP client to 127.0.0.1:9000 and reads
-fixed 44-byte frames = 11 little-endian float32 values, in this order:
+fixed 48-byte frames = 12 little-endian float32 values, in this order:
 
     [0] Speed          [1] Distance       [2] PosX      [3] PosY     [4] PosZ
     [5] InputSteer     [6] InputGas       [7] InputBrake(1/0)
-    [8] Finish(1/0)    [9] Gear           [10] RPM
+    [8] Finish(1/0)    [9] Gear           [10] RPM      [11] SideSpeed
 
 Use it to prove the Canyon plugin works BEFORE wiring up the full RL env:
   1. Launch Maniaplanet / TM2 Canyon, load a track, start driving.
@@ -25,10 +25,10 @@ import time
 
 HOST = "127.0.0.1"
 PORT = 9000
-NB_FLOATS = 11
-FRAME_SIZE = NB_FLOATS * 4  # 44 bytes, matches struct '<' + 'f' * 11
+NB_FLOATS = 12
+FRAME_SIZE = NB_FLOATS * 4  # 48 bytes, matches struct '<' + 'f' * 12
 LABELS = ["Speed", "Distance", "PosX", "PosY", "PosZ",
-          "Steer", "Gas", "Brake", "Finish", "Gear", "RPM"]
+          "Steer", "Gas", "Brake", "Finish", "Gear", "RPM", "SideSpeed"]
 
 
 def read_latest_frame(sock, buf):
