@@ -301,7 +301,11 @@ Things that would plausibly help, roughly in order:
 1. **A faster trainer** — halving `BATCH_SIZE` to 128 roughly doubles updates/s.
 2. **Better observations** — feeding the *upcoming* track centreline as numbers, instead of
    making the agent infer everything from a 64×64 grayscale image. tmrl's own competition
-   winner did this and went from 47.2 s to 38.7 s on the same track.
+   winner did this. Worth being precise about the numbers: on tmrl's benchmark track a good
+   human is ~32 s; tmrl's LIDAR baseline runs 47.2 s; and the best community entry, 38.7 s,
+   came from the *freestyle* category using a custom environment fed privileged game data.
+   tmrl's own vision baseline — the configuration this port uses — has **no published lap
+   time**, and no one has submitted a vision entry at all. Vision is the open problem here.
 3. **A better GPU.** tmrl's authors quote roughly two days on an RTX 3080 for the vision
    environment.
 

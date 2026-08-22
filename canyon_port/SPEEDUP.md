@@ -289,7 +289,8 @@ tmrl-side changes (all known, mostly small; audit done):
 Ranked by expected value:
 
 1. **Feed the upcoming centerline into the observation.** Strongest evidence available:
-   tmrl's own competition winner (38.7 s vs the 47.2 s vision baseline,
+   tmrl's freestyle-category winner (38.7 s with a custom privileged-data env; the 47.2 s
+   figure is the LIDAR baseline, and the vision baseline has no published time,
    trackmania-rl/tmrl discussions/37) used "Sophy-style" features — the next ~15 track
    points in car-frame coordinates plus speed/gear/rpm. Linesight uses the next **40**
    centerline points (`n_zone_centers_in_inputs = 40`) and only ONE camera frame. We

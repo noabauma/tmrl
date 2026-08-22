@@ -63,7 +63,9 @@ This was true from the first run; it is not caused by anything we changed.
    else stays stock.
 2. **Upcoming-centerline observations.** The agent currently infers the track from a 64x64
    grayscale image. tmrl's own competition winner fed the next ~15 track points in car-frame
-   coordinates and went 47.2 s → 38.7 s; Linesight uses 40 points and only ONE camera frame.
+   coordinates, scoring 38.7 s in the FREESTYLE category (custom env, privileged data, may pause
+   the sim) — not directly comparable to the 47.2 s LIDAR baseline in the official category, and
+   the official VISION baseline has no published time at all. Linesight uses 40 points + 1 frame.
    We already compute the position along the centerline for the reward, so the data exists.
    **Note:** this needs care — `MemoryTMFull` stores observations component-by-component
    (`append_buffer` indexes, `get_transition` reconstructs, plus the sample compressor), and a
