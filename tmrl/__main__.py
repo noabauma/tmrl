@@ -42,6 +42,14 @@ def main(args):
         else:
             rw.run_episodes(10000)
     elif args.trainer:
+        # Ampere GPU fast paths. TF32 trades a few mantissa bits for tensor-core throughput on
+        # matmuls/convs (harmless for RL training); cudnn.benchmark picks the fastest conv
+        # algorithm for our fixed input shapes. Both are free speed for the gradient updates,
+        # which are the wall-clock bottleneck of learning (~10.7 updates/s at batch 256).
+        import torch
+        torch.backends.cuda.matmul.allow_tf32 = True
+        torch.backends.cudnn.allow_tf32 = True
+        torch.backends.cudnn.benchmark = True
         trainer = Trainer(training_cls=cfg_obj.TRAINER,
                           server_ip=cfg.SERVER_IP_FOR_TRAINER,
                           model_path=cfg.MODEL_PATH_TRAINER,
