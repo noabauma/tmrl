@@ -72,22 +72,38 @@ if platform.system() == "Windows":
                 if w > 0 and h > 0:
                     break
 
-            if self._gdi is None or self._gdi[0] != w or self._gdi[1] != h:
-                self._release_gdi()
-                hdc = win32gui.GetWindowDC(hwnd)
-                dc = win32ui.CreateDCFromHandle(hdc)
-                memdc = dc.CreateCompatibleDC()
-                bitmap = win32ui.CreateBitmap()
-                bitmap.CreateCompatibleBitmap(dc, w, h)
-                oldbmp = memdc.SelectObject(bitmap)
-                self._gdi = (w, h, hdc, dc, memdc, bitmap, oldbmp)
+            # Cached GDI handles can go stale without the window changing size: the game
+            # recreating its rendering surface, a minimise/restore, or a resolution change all
+            # invalidate them, and BitBlt then raises. Rebuild and retry once before giving up,
+            # otherwise a single transient failure kills rtgym's capture thread and silently
+            # zombifies the whole worker.
+            for attempt in (0, 1):
+                if self._gdi is None or self._gdi[0] != w or self._gdi[1] != h:
+                    self._build_gdi(hwnd, w, h)
+                _, _, _, dc, memdc, bitmap, _ = self._gdi
+                try:
+                    memdc.BitBlt((0, 0), (w, h), dc, self.borders, win32con.SRCCOPY)
+                    bits = bitmap.GetBitmapBits(True)
+                    break
+                except Exception:
+                    self._release_gdi()          # forces a rebuild on the next attempt
+                    if attempt == 1:
+                        raise
+                    logging.debug(" stale GDI handles, rebuilding and retrying BitBlt")
 
-            _, _, _, dc, memdc, bitmap, _ = self._gdi
-            memdc.BitBlt((0, 0), (w, h), dc, self.borders, win32con.SRCCOPY)
-            bits = bitmap.GetBitmapBits(True)
             img = (np.frombuffer(bits, dtype='uint8'))
             img.shape = (h, w, 4)
             return img
+
+        def _build_gdi(self, hwnd, w, h):
+            self._release_gdi()
+            hdc = win32gui.GetWindowDC(hwnd)
+            dc = win32ui.CreateDCFromHandle(hdc)
+            memdc = dc.CreateCompatibleDC()
+            bitmap = win32ui.CreateBitmap()
+            bitmap.CreateCompatibleBitmap(dc, w, h)
+            oldbmp = memdc.SelectObject(bitmap)
+            self._gdi = (w, h, hdc, dc, memdc, bitmap, oldbmp)
 
         def __del__(self):
             self._release_gdi()
