@@ -115,7 +115,8 @@ wall-second.
 - The trainer must consume N times more samples; check its round stats keep up.
 - Sanity-check the car still drives plausibly — if the engine cannot execute 100xN physics
   ticks/s it silently runs slower than requested (the speed probe plugin reports the achieved
-  rate: `game=` vs real time).
+  rate: `game=` vs real time). It logs that rate only while the speed is not 1x, for a minute after
+  the speed was set, or while its window is open (`f3`, Plugins menu; closed until you open it).
 
 Start at 2-4x, confirm clean, then push higher.
 

@@ -24,13 +24,31 @@
 const string SPEED_FILE = "C:/Users/Noah/TmrlData/speed_control.txt";
 
 float g_request = 1.0f;      // what we ask for (written to the control file)
-bool  g_windowOpen = true;
+
+// Closed until you open it in the Plugins menu, and then remembered. A window costs some time at
+// every frame.
+[Setting category="General" name="Show the window"]
+bool  g_windowOpen = false;
 
 uint  g_pComputer = 0, g_pHuman = 0, g_pGame = 0, g_pSim = 0;
 float g_rGame = 0.0f, g_rSim = 0.0f, g_rHuman = 0.0f;
 float g_engineField = -1.0f;
 string g_status = "starting";
 uint  g_lastLog = 0;
+int64 g_fileTime = -1;       // when the control file was written
+uint64 g_logUntil = 0;
+
+// The log is for scripts and for training. While you just play at normal speed it would only fill
+// up. A script writes the control file before it measures, also when it asks for 1x.
+bool ShouldLog()
+{
+	int64 written = IO::FileExists(SPEED_FILE) ? IO::FileModifiedTime(SPEED_FILE) : 0;
+	if (written != g_fileTime) {
+		if (g_fileTime >= 0) g_logUntil = Time::Now + 60000;
+		g_fileTime = written;
+	}
+	return g_windowOpen || Time::Now < g_logUntil || g_engineField < 0.99f || g_engineField > 1.01f;
+}
 
 void WriteRequest(float v)
 {
@@ -61,8 +79,9 @@ void SampleClocks()
 		g_rHuman = float(human - g_pHuman) / dc;
 		g_status = "ok";
 		// Logged so scripts can read the ACHIEVED rate (canyon_port/speed_ladder.py parses this).
-		if (Time::Now - g_lastLog > 1000) {
+		if (Time::Now - g_lastLog > 900) {
 			g_lastLog = Time::Now;
+			if (!ShouldLog()) { StoreClocks(computer, human, game, sim); return; }
 			auto vp = Viewport();
 			print("TMRL_SpeedProbe: achieved game=" + Text::Format("%.3f", g_rGame)
 			      + " sim=" + Text::Format("%.3f", g_rSim)
@@ -71,6 +90,11 @@ void SampleClocks()
 			      + " fps=" + (vp is null ? "?" : Text::Format("%.0f", vp.AverageFps)));
 		}
 	}
+	StoreClocks(computer, human, game, sim);
+}
+
+void StoreClocks(uint computer, uint human, uint game, uint sim)
+{
 	g_pComputer = computer; g_pHuman = human; g_pGame = game; g_pSim = sim;
 }
 
@@ -169,9 +193,8 @@ void Render()
 void Main()
 {
 	print("TMRL_SpeedProbe: monitor mode (reads clocks; sets speed via the control file).");
-	uint last = Time::Now;
 	while (true) {
-		if (Time::Now - last > 500) { SampleClocks(); last = Time::Now; }
-		yield();
+		SampleClocks();
+		sleep(500);
 	}
 }

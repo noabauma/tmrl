@@ -115,9 +115,22 @@ void FindSpeedOffset()
 	print("TMRL: game-speed field not found; speed control disabled (game runs at 1x)");
 }
 
+// Called every frame, but opening a file takes a moment and the game may draw several hundred frames
+// a second. So this looks only twice a second, and opens the file only for a few looks after it has
+// changed: its time counts in whole seconds, so a second change within the same one does not show.
+uint64 g_nextPoll = 0;
+int64  g_fileTime = -1;
+uint   g_readsLeft = 0;
+
 void PollSpeedFile()
 {
+	if (Time::Now < g_nextPoll) return;
+	g_nextPoll = Time::Now + 500;
 	if (!IO::FileExists(SPEED_FILE)) return;
+	int64 written = IO::FileModifiedTime(SPEED_FILE);
+	if (written != g_fileTime || written <= 0) { g_fileTime = written; g_readsLeft = 5; }
+	if (g_readsLeft == 0) return;
+	g_readsLeft--;
 	IO::File f;
 	f.Open(SPEED_FILE, IO::FileMode::Read);
 	string s = f.ReadToEnd();
@@ -220,7 +233,7 @@ void Main()
 {
 	EnableUnfocusedGamepadInput();
 	FindSpeedOffset();
-	uint frame = 0;
+	uint64 next_accept = 0;
 
 	while (true) {
 		// Reloading the plugin can leave the previous instance's listener holding port 9000
@@ -235,14 +248,17 @@ void Main()
 		print(Time::Now + " Waiting for incoming connection...");
 		// Modern OpenPlanet Net API (1.29+): CanRead()/CanWrite() are deprecated and
 		// CanRead() no longer signals pending connections on a listening socket.
-		// Accept() returns null until a client is pending — poll it once per frame
+		// Accept() returns null until a client is pending — poll it ten times a second
 		// (same pattern as the Data Sender plugin, proven on Maniaplanet 4).
 		Net::Socket@ sock = null;
 		while (sock is null) {
 			ApplySpeed();
-			if (frame % 30 == 0) PollSpeedFile();
-			frame++;
-			@sock = sock_serv.Accept();
+			PollSpeedFile();
+			// Nobody connects while you just play, so don't ask at every frame.
+			if (Time::Now >= next_accept) {
+				next_accept = Time::Now + 100;
+				@sock = sock_serv.Accept();
+			}
 			yield();
 		}
 		print(Time::Now + " Accepted incoming connection.");
@@ -317,8 +333,7 @@ void Main()
 			send_data_float(sock, o_side);
 
 			ApplySpeed();                        // re-applied each frame; engine may recompute
-			if (frame % 30 == 0) PollSpeedFile();
-			frame++;
+			PollSpeedFile();
 			yield();  // once per rendered frame, like the TM2020 original
 		}
 		sock.Close();
