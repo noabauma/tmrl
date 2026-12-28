@@ -75,6 +75,9 @@ void EnableUnfocusedGamepadInput()
 // Python sets the multiplier by writing a number into SPEED_FILE; see canyon_port/set_game_speed.py.
 // IMPORTANT: at multiplier N the RL loop must also run N times faster in wall-clock terms
 // (time_step_duration = 0.05/N), otherwise the agent simply acts less often per game-second.
+//
+// Slow motion (below 1x) only works while the game is offline, see IsOffline(). Please keep it
+// that way: it makes driving easier, and online that is cheating.
 
 const string SPEED_FILE = "C:/Users/Noah/TmrlData/speed_control.txt";
 
@@ -82,6 +85,7 @@ uint  g_speedOffset = 0;
 bool  g_haveSpeedOffset = false;
 uint  g_coreSize = 288;
 float g_speedTarget = 1.0f;
+bool  g_slowRefused = false;
 int   g_lastRaceState = -1;
 
 float fabsf(float x) { return x < 0.0f ? -x : x; }
@@ -125,6 +129,72 @@ void PollSpeedFile()
 	}
 }
 
+bool HasCode(uint64 place, uint64 code)
+{
+	uint64 address = Dev::BaseAddress() + place;
+	return address + 8 <= Dev::BaseAddressEnd() && Dev::SafeReadUint64(address) == code;
+}
+
+// Is nobody connected to Nadeo's server, and nobody about to be? This looks at the same place as
+// the game's own check, the function at 0x7F7E60. Every step is a safe read, which gives 0 where
+// there is no memory. If in doubt the answer is no, also in any other version of the game than
+// the last one of Maniaplanet 4 (19 November 2019).
+bool IsOffline()
+{
+	if (!HasCode(0x7F7E60, 0x08898B4828EC8348) || !HasCode(0x107D590, 0xE900000140898B48)
+	    || !HasCode(0x10AA080, 0x940F02207983C033)) return false;
+
+	auto app = GetApp();
+	uint64 network = (app is null) ? 0 : Dev::GetOffsetUint64(app, 0x250);
+	if (network == 0 || Dev::SafeReadUint64(network) == 0) return false;
+	uint64 nadeo = Dev::SafeReadUint64(network + 0x408);
+	if (nadeo == 0) return true;                    // no connection object at all
+	if (Dev::SafeReadUint64(nadeo) == 0) return false;
+
+	uint64 users = Dev::SafeReadUint64(nadeo + 0x30);
+	uint count = Dev::SafeReadUint32(nadeo + 0x38);
+	if (count > 16) return false;
+	for (uint i = 0; i < count; i++) {
+		uint64 user = Dev::SafeReadUint64(users + 8 * i);
+		uint64 connection = (user == 0) ? 0 : Dev::SafeReadUint64(user + 0x140);
+		if (connection == 0 || Dev::SafeReadUint64(connection) == 0) return false;
+		// 0 not connected, 1 connecting, 2 connected, 3 disconnecting
+		if (Dev::SafeReadUint32(connection + 0x20) != 0) return false;
+	}
+	return true;
+}
+
+// The speed that was asked for, or 1x if that is slow motion and the game is online. Asked every
+// frame, so going online in the middle of a slow run ends the slow motion at once.
+float AllowedSpeed()
+{
+	bool refused = g_speedTarget < 1.0f && !IsOffline();
+	if (refused != g_slowRefused) {
+		g_slowRefused = refused;
+		if (refused) print("TMRL: slow motion only works offline (start the game with /offline); running at 1x");
+		else if (g_speedTarget < 1.0f) print("TMRL: the game is offline, slow motion is on");
+	}
+	return refused ? 1.0f : g_speedTarget;
+}
+
+// Main() applies the speed too, but it is not running every frame while a client connects, and not
+// at all after an error. Slow motion must not outlast that.
+void Update(float dt)
+{
+	if (g_speedTarget < 1.0f) ApplySpeed();
+}
+
+// Without this plugin nothing would end the slow motion when the game goes online.
+void EndSlowMotion()
+{
+	if (g_speedTarget >= 1.0f) return;
+	g_speedTarget = 1.0f;
+	ApplySpeed();
+}
+
+void OnDisabled()  { EndSlowMotion(); }
+void OnDestroyed() { EndSlowMotion(); }
+
 void ApplySpeed()
 {
 	// NOTE: this must also run for a target of exactly 1.0. Skipping it there would merely
@@ -133,7 +203,7 @@ void ApplySpeed()
 	if (!g_haveSpeedOffset) return;
 	if (g_speedOffset + 4 > g_coreSize) return;
 	auto core = GetCmdBufferCore();
-	if (core !is null) Dev::SetOffset(core, g_speedOffset, g_speedTarget);
+	if (core !is null) Dev::SetOffset(core, g_speedOffset, AllowedSpeed());
 }
 
 bool send_data_float(Net::Socket@ sock, float val)

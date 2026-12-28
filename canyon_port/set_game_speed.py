@@ -8,6 +8,9 @@ multiplier into the engine's CMwCmdBufferCore time-scale field. 1.0 = real time.
     python canyon_port\\set_game_speed.py 1        # back to real time
     python canyon_port\\set_game_speed.py 4 --verify   # also measure what was achieved
 
+Slow motion (below 1) only works while the game is offline: start it with /offline. Online the
+plugin (v0.6.0+) runs the game at 1x instead.
+
 IMPORTANT: the multiplier alone does NOT give you 4x the RL samples. At Nx the agent must
 also act N times faster in wall-clock terms, i.e. time_step_duration = 0.05/N. Use
     python canyon_port\\apply_speed_config.py 4
@@ -25,6 +28,8 @@ def set_speed(multiplier: float):
     SPEED_FILE.write_text(f"{multiplier}")
     print(f"requested {multiplier}x  ->  {SPEED_FILE}")
     print("(the plugin polls this file; give it ~0.5 s to take effect)")
+    if multiplier < 1:
+        print("slow motion only works offline (start the game with /offline); online it stays at 1x")
 
 
 def verify(expected: float, seconds: float = 4.0):

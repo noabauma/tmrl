@@ -336,6 +336,7 @@ TMNF costs far less than reverse-engineering Maniaplanet. Choosing Canyon means 
 either real-time collection or Tier-2 work.
 
 **Scope note:** all of this is for offline solo play on this machine, which is what the
-telemetry/plugin setup already assumes. Don't run a modified-speed client against online
-servers or leaderboards — note TMNF's own community shipped an anti-cheat specifically to
-detect game-speed manipulation in ranked contexts.
+telemetry/plugin setup already assumes. The plugin (v0.6.0+) refuses slow motion unless the game
+is offline. Don't run a modified-speed client against online servers or leaderboards — note
+TMNF's own community shipped an anti-cheat specifically to detect game-speed manipulation in
+ranked contexts.

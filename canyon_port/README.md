@@ -100,6 +100,9 @@ python canyon_port\set_game_speed.py 4         # tells the plugin to run the eng
 
 Then start server/trainer/worker as usual. To go back: run both with `1`.
 
+Slow motion (below 1x) only works while the game is offline (start it with `/offline`). While it is
+connected to Nadeo, or connecting, the plugin runs the game at 1x.
+
 Why both: the multiplier makes game time pass N times faster; if the RL loop kept its 20 Hz
 wall-clock schedule, the agent would act N times less often *per game-second*. Dividing the
 step duration by N keeps the agent at 20 Hz in game time and yields N times more samples per

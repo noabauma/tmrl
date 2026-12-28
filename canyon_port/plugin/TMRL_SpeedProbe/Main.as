@@ -10,7 +10,8 @@
 //   * WRITES the requested multiplier into the shared control file, which the telemetry
 //     plugin picks up. Identical mechanism to canyon_port/set_game_speed.py, just with a UI.
 //
-// So the telemetry plugin must be loaded for the buttons here to have any effect.
+// So the telemetry plugin must be loaded for the buttons here to have any effect. It refuses
+// slow motion (below 1x) unless the game is offline.
 //
 // Reading the display:
 //   game / sim  = how fast the physics and game clocks advance per real second (1.0 = real time)
@@ -143,6 +144,7 @@ void Render()
 		g_request = UI::InputFloat("multiplier", g_request, 0.1f, 1.0f, "%.3f");
 		if (g_request < 0.05f) g_request = 0.05f;      // 0 would stall the engine
 		if (g_request > 20.0f) g_request = 20.0f;
+		if (g_request < 1.0f) UI::Text("below 1x only works offline (start the game with /offline)");
 		if (UI::Button("Apply")) WriteRequest(g_request);
 		if (UI::Button("1x"))  WriteRequest(1.0f);
 		if (UI::Button("2x"))  WriteRequest(2.0f);
